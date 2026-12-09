@@ -1,0 +1,38 @@
+# Production override for single VPS deployment (Ubuntu 24.04 LTS, 2+ vCPU, 4+ GB RAM)
+# Usage: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+services:
+  caddy:
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile.prod:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+      - media_data:/data/media:ro
+    environment:
+      DOMAIN: ${DOMAIN}
+
+  db:
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+
+  api:
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+
+  web:
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  worker:
+    deploy:
+      resources:
+        limits:
+          memory: 2048M

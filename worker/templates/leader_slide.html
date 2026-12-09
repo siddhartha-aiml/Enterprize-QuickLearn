@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  html, body {
+    width: 1080px;
+    height: 1350px;
+    overflow: hidden;
+    font-family: "Liberation Sans", "DejaVu Sans", system-ui, -apple-system, sans-serif;
+    background: #f6f4ef;
+    color: #0f172a;
+    -webkit-font-smoothing: antialiased;
+  }
+  .canvas {
+    position: relative;
+    width: 1080px;
+    height: 1350px;
+    padding: 64px 72px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background:
+      radial-gradient(circle at 92% 8%, rgba(217, 119, 6, 0.12), transparent 36%),
+      radial-gradient(circle at 8% 92%, rgba(15, 118, 110, 0.10), transparent 38%),
+      linear-gradient(180deg, #faf8f4 0%, #f3efe7 100%);
+  }
+  .accent-strip {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 12px;
+    background: linear-gradient(90deg, #0f172a 0%, #b45309 60%, #0f766e 100%);
+  }
+  .top-bar {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 26px;
+    border-bottom: 2px solid #e2ddd3;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 20px;
+    letter-spacing: 0.16em;
+    color: #0f172a;
+    font-weight: 800;
+    text-transform: uppercase;
+  }
+  .brand-square {
+    width: 16px;
+    height: 16px;
+    background: #b45309;
+    border-radius: 3px;
+  }
+  .meta-pills {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .pill {
+    font-size: 18px;
+    padding: 8px 18px;
+    border-radius: 999px;
+    background: #ffffff;
+    border: 1.5px solid #d6d0c4;
+    color: #1e293b;
+    font-weight: 700;
+  }
+  .pill-depth {
+    background: #fef3c7;
+    border-color: #f59e0b;
+    color: #92400e;
+  }
+  .slide-num {
+    font-size: 20px;
+    color: #64748b;
+    font-weight: 700;
+  }
+
+  .body {
+    position: relative;
+    z-index: 2;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 34px;
+    padding: 36px 0;
+  }
+
+  /* Cover */
+  .cover-eyebrow {
+    font-size: 22px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #b45309;
+    font-weight: 800;
+  }
+  .cover-headline {
+    font-family: "Liberation Serif", "DejaVu Serif", Georgia, serif;
+    font-size: 76px;
+    line-height: 1.09;
+    font-weight: 700;
+    color: #0f172a;
+    letter-spacing: -0.02em;
+  }
+  .cover-rule {
+    width: 140px;
+    height: 6px;
+    background: #b45309;
+  }
+  .cover-sub {
+    font-size: 34px;
+    line-height: 1.44;
+    color: #334155;
+    max-width: 900px;
+  }
+  .tag-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-top: 10px;
+  }
+  .tag {
+    font-size: 20px;
+    color: #0f766e;
+    background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    padding: 10px 22px;
+    border-radius: 999px;
+    font-weight: 700;
+  }
+
+  /* Content */
+  .section-step {
+    font-size: 21px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: #b45309;
+    font-weight: 800;
+  }
+  .section-heading {
+    font-family: "Liberation Serif", "DejaVu Serif", Georgia, serif;
+    font-size: 56px;
+    line-height: 1.14;
+    font-weight: 700;
+    color: #0f172a;
+  }
+  .bullets {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+  .bullet-card {
+    display: flex;
+    gap: 22px;
+    align-items: flex-start;
+    padding: 28px 32px;
+    border-radius: 16px;
+    background: #ffffff;
+    border: 1.5px solid #e2ddd3;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+  }
+  .bullet-marker {
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: #0f172a;
+    color: #ffffff;
+    font-size: 20px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 2px;
+  }
+  .bullet-text {
+    font-size: 30px;
+    line-height: 1.44;
+    color: #1e293b;
+  }
+  .callout-box {
+    background: #0f172a;
+    color: #f8fafc;
+    border-left: 8px solid #f59e0b;
+    border-radius: 14px;
+    padding: 28px 34px;
+    font-size: 28px;
+    line-height: 1.42;
+    font-weight: 600;
+  }
+  .takeaway-marker {
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: #0f766e;
+    color: #ffffff;
+    font-size: 22px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 2px;
+  }
+
+  .footer {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 26px;
+    border-top: 2px solid #e2ddd3;
+    font-size: 21px;
+    color: #475569;
+  }
+  .source-label {
+    max-width: 720px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 600;
+  }
+  .swipe-hint {
+    color: #b45309;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+  }
+</style>
+</head>
+<body>
+  <div class="canvas">
+    <div class="accent-strip"></div>
+
+    <div class="top-bar">
+      <div class="brand">
+        <span class="brand-square"></span>
+        <span>QUARKS PULSE &middot; LEADER</span>
+      </div>
+      <div class="meta-pills">
+        <span class="pill">{{ topic_label }}</span>
+        <span class="pill pill-depth">{{ depth_label }}</span>
+        <span class="slide-num">{{ "%02d"|format(slide.slide_number) }}/{{ "%02d"|format(total_slides) }}</span>
+      </div>
+    </div>
+
+    <div class="body">
+      {% if slide.type == "cover" %}
+        <div class="cover-eyebrow">EXECUTIVE BRIEF &middot; STRATEGIC IMPACT</div>
+        <h1 class="cover-headline">{{ slide.headline }}</h1>
+        <div class="cover-rule"></div>
+        {% if slide.subheadline %}
+          <p class="cover-sub">{{ slide.subheadline }}</p>
+        {% endif %}
+        {% if tags %}
+          <div class="tag-row">
+            {% for tag in tags[:4] %}
+              <span class="tag">{{ tag }}</span>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% elif slide.type == "takeaway" %}
+        <div class="section-step">DECISION FRAMEWORK &middot; ACTION ITEMS</div>
+        <h2 class="section-heading">{{ slide.heading or "Leadership Takeaways" }}</h2>
+        <div class="bullets">
+          {% for bullet in slide.bullets[:4] %}
+            <div class="bullet-card">
+              <div class="takeaway-marker">&#10003;</div>
+              <div class="bullet-text">{{ bullet }}</div>
+            </div>
+          {% endfor %}
+        </div>
+        {% if slide.callout %}
+          <div class="callout-box">{{ slide.callout }}</div>
+        {% endif %}
+      {% else %}
+        <div class="section-step">INSIGHT {{ "%02d"|format(slide.slide_number - 1) }} &middot; STRATEGY &amp; ROI</div>
+        <h2 class="section-heading">{{ slide.heading }}</h2>
+        {% if slide.bullets %}
+          <div class="bullets">
+            {% for bullet in slide.bullets[:4] %}
+              <div class="bullet-card">
+                <div class="bullet-marker">{{ loop.index }}</div>
+                <div class="bullet-text">{{ bullet }}</div>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+        {% if slide.callout %}
+          <div class="callout-box">{{ slide.callout }}</div>
+        {% endif %}
+      {% endif %}
+    </div>
+
+    <div class="footer">
+      <div class="source-label">Source: {{ source_title }}</div>
+      <div class="swipe-hint">
+        {% if slide.slide_number < total_slides %}
+          NEXT SLIDE &rarr;
+        {% else %}
+          BOOKMARK FOR REVIEW
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</body>
+</html>

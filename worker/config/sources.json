@@ -1,0 +1,89 @@
+{
+  "arxiv": [
+    {
+      "name": "arXiv Machine Learning (cs.LG)",
+      "url": "https://export.arxiv.org/api/query?search_query=cat:cs.LG&sortBy=submittedDate&sortOrder=descending&max_results=12",
+      "default_topic": "applied_ai_research",
+      "keywords": ["llm", "inference", "attention", "scaling", "quantization", "agent", "reasoning", "distillation", "retrieval", "diffusion", "fine-tuning"]
+    },
+    {
+      "name": "arXiv Artificial Intelligence (cs.AI)",
+      "url": "https://export.arxiv.org/api/query?search_query=cat:cs.AI&sortBy=submittedDate&sortOrder=descending&max_results=12",
+      "default_topic": "ai_engineering",
+      "keywords": ["agent", "rag", "evaluation", "planning", "tool", "benchmark", "memory", "alignment", "workflow", "multimodal"]
+    },
+    {
+      "name": "arXiv Distributed Computing (cs.DC)",
+      "url": "https://export.arxiv.org/api/query?search_query=cat:cs.DC&sortBy=submittedDate&sortOrder=descending&max_results=10",
+      "default_topic": "system_design",
+      "keywords": ["distributed", "consensus", "streaming", "storage", "gpu", "scheduling", "cluster", "latency", "cache", "fault", "kubernetes", "autoscaling"]
+    }
+  ],
+  "rss_blogs": [
+    {
+      "name": "Databricks Engineering Blog",
+      "url": "https://www.databricks.com/feed",
+      "default_topic": "data_engineering"
+    },
+    {
+      "name": "AWS Architecture Blog",
+      "url": "https://aws.amazon.com/blogs/architecture/feed/",
+      "default_topic": "cloud_platforms"
+    },
+    {
+      "name": "AWS Machine Learning Blog",
+      "url": "https://aws.amazon.com/blogs/machine-learning/feed/",
+      "default_topic": "devops_mlops"
+    },
+    {
+      "name": "AWS DevOps & Developer Productivity Blog",
+      "url": "https://aws.amazon.com/blogs/devops/feed/",
+      "default_topic": "devops_mlops"
+    },
+    {
+      "name": "Google Cloud Blog",
+      "url": "https://cloudblog.withgoogle.com/rss/",
+      "default_topic": "cloud_platforms"
+    },
+    {
+      "name": "Microsoft Azure Blog",
+      "url": "https://azure.microsoft.com/en-us/blog/feed/",
+      "default_topic": "cloud_platforms"
+    },
+    {
+      "name": "Kubernetes Blog",
+      "url": "https://kubernetes.io/feed.xml",
+      "default_topic": "devops_mlops"
+    },
+    {
+      "name": "CNCF Cloud Native Blog",
+      "url": "https://www.cncf.io/blog/feed/",
+      "default_topic": "devops_mlops"
+    },
+    {
+      "name": "Uber Engineering Blog",
+      "url": "https://www.uber.com/en-IN/blog/engineering/rss/",
+      "default_topic": "system_design"
+    },
+    {
+      "name": "Netflix TechBlog",
+      "url": "https://netflixtechblog.com/feed",
+      "default_topic": "system_design"
+    },
+    {
+      "name": "Anthropic News & Research",
+      "url": "https://www.anthropic.com/news/rss.xml",
+      "default_topic": "ai_engineering"
+    },
+    {
+      "name": "OpenAI Blog",
+      "url": "https://openai.com/blog/rss.xml",
+      "default_topic": "applied_ai_research"
+    },
+    {
+      "name": "Cloudflare Blog",
+      "url": "https://blog.cloudflare.com/rss/",
+      "default_topic": "system_design"
+    }
+  ]
+}

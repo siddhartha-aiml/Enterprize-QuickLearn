@@ -1,0 +1,17 @@
+:80 {
+	encode gzip zstd
+
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+
+	handle_path /media/* {
+		root * /data/media
+		header Cache-Control "public, max-age=86400"
+		file_server
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}
