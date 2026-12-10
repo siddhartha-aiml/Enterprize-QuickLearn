@@ -56,6 +56,15 @@ def ensure_schema_migrations() -> None:
                 END $$;
                 """
             )
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS app_settings (
+                    key VARCHAR(64) PRIMARY KEY,
+                    value JSONB NOT NULL DEFAULT '{}'::jsonb,
+                    updated_at TIMESTAMPTZ DEFAULT NOW()
+                );
+                """
+            )
         conn.commit()
 
 
@@ -239,7 +248,12 @@ def seed_initial_posts(force: bool = False) -> dict[str, Any]:
     }
 
 
-def generate_deck_from_url(url: str, topic_hint: Optional[str] = "auto") -> dict[str, Any]:
+def generate_deck_from_url(
+    url: str,
+    topic_hint: Optional[str] = "auto",
+    provider: Optional[str] = None,
+    model: Optional[str] = None,
+) -> dict[str, Any]:
     """
     Drop-Any-URL studio pipeline: fetches URL, builds dual-track IC + Leader decks
     with Toolkit, Cloud Translator, and 30s Pulse Check, renders 1080x1350 PNGs,
@@ -265,7 +279,12 @@ def generate_deck_from_url(url: str, topic_hint: Optional[str] = "auto") -> dict
                     "by_track": {p["track"]: p["id"] for p in posts_out},
                 }
 
-    posts, engine = build_dual_track_from_url(url=url, topic_hint=topic_hint)
+    posts, engine = build_dual_track_from_url(
+        url=url,
+        topic_hint=topic_hint,
+        provider=provider,
+        model=model,
+    )
     inserted_refs = _persist_rendered_posts(posts)
     return {
         "already_exists": False,
@@ -275,8 +294,12 @@ def generate_deck_from_url(url: str, topic_hint: Optional[str] = "auto") -> dict
     }
 
 
-def run_ingestion_pipeline(max_sources: int | None = None) -> dict[str, Any]:
-    """Runs Pipeline 1 end-to-end: RSS/arXiv -> Gemini 2.5 Flash -> Playwright PNG -> R2/Local -> pgvector."""
+def run_ingestion_pipeline(
+    max_sources: int | None = None,
+    provider: Optional[str] = None,
+    model: Optional[str] = None,
+) -> dict[str, Any]:
+    """Runs Pipeline 1 end-to-end: RSS/arXiv -> Active LLM (Claude/OpenAI/Gemini) -> Playwright PNG -> R2/Local -> pgvector."""
     ensure_schema_migrations()
     limit = max_sources or settings.max_new_sources_per_run
 
@@ -296,10 +319,12 @@ def run_ingestion_pipeline(max_sources: int | None = None) -> dict[str, Any]:
 
     generated_posts: list[dict[str, Any]] = []
     errors: list[str] = []
+    used_engine: Optional[str] = None
 
     for src in sources:
         try:
-            dual_posts = structure_dual_track_posts(src)
+            dual_posts, engine = structure_dual_track_posts(src, provider=provider, model=model)
+            used_engine = engine
             generated_posts.extend(dual_posts)
         except Exception as exc:
             logger.error("Error structuring source %s: %s", src.source_url, exc)
@@ -308,6 +333,7 @@ def run_ingestion_pipeline(max_sources: int | None = None) -> dict[str, Any]:
     inserted_refs = _persist_rendered_posts(generated_posts)
     return {
         "mode": "ingest",
+        "engine": used_engine,
         "sources_fetched": len(sources),
         "generated_posts": len(generated_posts),
         "inserted_posts": len(inserted_refs),

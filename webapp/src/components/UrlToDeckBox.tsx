@@ -1,10 +1,23 @@
 import { useState } from "react";
-import { ArrowRight, Link2, Loader2, Sparkles } from "lucide-react";
-import { TOPICS, type Post, type TopicId, type TrackType } from "@/types/pulse";
+import { ArrowRight, Cpu, Link2, Loader2, Sparkles } from "lucide-react";
+import {
+  TOPICS,
+  type LLMConfigResponse,
+  type LLMProviderId,
+  type Post,
+  type TopicId,
+  type TrackType,
+} from "@/types/pulse";
 
 interface UrlToDeckBoxProps {
   activeTrack: TrackType;
-  onGenerate: (url: string, topic: TopicId | "auto") => Promise<Post[]>;
+  llmConfig: LLMConfigResponse | null;
+  onOpenLLMSettings: () => void;
+  onGenerate: (
+    url: string,
+    topic: TopicId | "auto",
+    provider?: LLMProviderId
+  ) => Promise<Post[]>;
 }
 
 const SAMPLE_URLS = [
@@ -13,11 +26,23 @@ const SAMPLE_URLS = [
   { label: "Cloudflare Blog", url: "https://blog.cloudflare.com/" },
 ];
 
-export function UrlToDeckBox({ activeTrack, onGenerate }: UrlToDeckBoxProps) {
+export function UrlToDeckBox({
+  activeTrack,
+  llmConfig,
+  onOpenLLMSettings,
+  onGenerate,
+}: UrlToDeckBoxProps) {
   const [url, setUrl] = useState("");
   const [topic, setTopic] = useState<TopicId | "auto">("auto");
+  const [providerOverride, setProviderOverride] = useState<LLMProviderId | "default">("default");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const activeProviderLabel = llmConfig
+    ? llmConfig.providers[llmConfig.active_provider]?.short_label ?? "Claude"
+    : "Claude";
+  const activeModelLabel = llmConfig?.active_model ?? "claude-sonnet-5-5";
+  const activeConfigured = Boolean(llmConfig?.active_configured);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -26,7 +51,11 @@ export function UrlToDeckBox({ activeTrack, onGenerate }: UrlToDeckBoxProps) {
     setBusy(true);
     setError(null);
     try {
-      await onGenerate(trimmed, topic);
+      await onGenerate(
+        trimmed,
+        topic,
+        providerOverride === "default" ? undefined : providerOverride
+      );
       setUrl("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not generate deck from that URL.");
@@ -53,9 +82,22 @@ export function UrlToDeckBox({ activeTrack, onGenerate }: UrlToDeckBoxProps) {
             </p>
           </div>
         </div>
-        <span className="rounded-jk-sm border border-edge bg-field px-2 py-0.5 font-mono text-[10.5px] font-bold text-ink-2">
-          Universal studio
-        </span>
+        <button
+          type="button"
+          onClick={onOpenLLMSettings}
+          title="Configure Claude, OpenAI, or Gemini API key & model"
+          className="inline-flex items-center gap-1.5 rounded-jk-sm border border-edge bg-field px-2.5 py-1 font-mono text-[10.5px] font-bold text-ink-2 shadow-jk-sm transition hover:border-edge-strong hover:text-ink"
+        >
+          <span
+            className={`h-2 w-2 rounded-full ${
+              activeConfigured ? "bg-emerald-500" : "bg-amber-500"
+            }`}
+          />
+          <Cpu className="h-3 w-3" />
+          <span>
+            {activeProviderLabel} &middot; {activeModelLabel}
+          </span>
+        </button>
       </div>
 
       <form onSubmit={handleSubmit} className="mt-3.5 flex flex-col gap-2 sm:flex-row">
@@ -82,6 +124,18 @@ export function UrlToDeckBox({ activeTrack, onGenerate }: UrlToDeckBoxProps) {
           ))}
         </select>
 
+        <select
+          value={providerOverride}
+          onChange={(e) => setProviderOverride(e.target.value as LLMProviderId | "default")}
+          aria-label="LLM provider"
+          className="h-10 rounded-jk border border-edge bg-field px-3 text-[12px] font-semibold text-ink-2 shadow-jk-sm outline-none focus:border-ink"
+        >
+          <option value="default">Default ({activeProviderLabel})</option>
+          <option value="claude">Claude</option>
+          <option value="openai">OpenAI</option>
+          <option value="gemini">Gemini</option>
+        </select>
+
         <button
           type="submit"
           disabled={busy || !url.trim()}
@@ -90,7 +144,7 @@ export function UrlToDeckBox({ activeTrack, onGenerate }: UrlToDeckBoxProps) {
           {busy ? (
             <>
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              Rendering 8 slides...
+              Rendering slides...
             </>
           ) : (
             <>
@@ -117,8 +171,14 @@ export function UrlToDeckBox({ activeTrack, onGenerate }: UrlToDeckBoxProps) {
           ))}
         </div>
         <span className="inline-flex items-center gap-1.5 text-ink-3">
-          <span className="h-2 w-2 rounded-full bg-emerald-500" />
-          Opens directly in {activeTrack === "leader" ? "Leader" : "IC"} Reader
+          <span
+            className={`h-2 w-2 rounded-full ${
+              activeConfigured ? "bg-emerald-500" : "bg-amber-500"
+            }`}
+          />
+          {activeConfigured
+            ? `Opens directly in ${activeTrack === "leader" ? "Leader" : "IC"} Reader`
+            : "Extractive mode · click engine badge to add API key"}
         </span>
       </div>
 

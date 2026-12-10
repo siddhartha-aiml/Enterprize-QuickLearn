@@ -29,6 +29,8 @@ EventType = Literal[
     "pulse_check_wrong",
 ]
 FeedBucketType = Literal["core", "cross_skill", "trending"]
+LLMProviderType = Literal["claude", "openai", "gemini"]
+EmbeddingProviderType = Literal["auto", "local", "openai", "gemini"]
 
 
 class ProfileUpsertRequest(BaseModel):
@@ -169,18 +171,74 @@ class PlaybooksListResponse(BaseModel):
 class StudioGenerateRequest(BaseModel):
     url: str = Field(..., min_length=8, max_length=2000)
     topic: Optional[str] = "auto"
+    provider: Optional[LLMProviderType] = None
+    model: Optional[str] = None
 
 
 class StudioGenerateResponse(BaseModel):
     already_exists: bool
+    engine: Optional[str] = None
     ic_post: Optional[PostResponse] = None
     leader_post: Optional[PostResponse] = None
+
+
+class LLMModelOption(BaseModel):
+    id: str
+    label: str
+    note: str
+
+
+class LLMProviderInfo(BaseModel):
+    id: LLMProviderType
+    label: str
+    short_label: str
+    description: str
+    env_var: str
+    default_model: str
+    selected_model: str
+    models: list[LLMModelOption]
+    configured: bool
+    key_hint: Optional[str] = None
+    key_source: Literal["ui", "env", "none"]
+
+
+class LLMConfigResponse(BaseModel):
+    active_provider: LLMProviderType
+    active_model: str
+    active_configured: bool
+    embedding_provider: EmbeddingProviderType
+    effective_embedding_backend: Literal["openai", "gemini", "local"]
+    providers: dict[str, LLMProviderInfo]
+
+
+class LLMConfigUpdateRequest(BaseModel):
+    active_provider: Optional[LLMProviderType] = None
+    models: Optional[dict[str, str]] = None
+    api_keys: Optional[dict[str, str]] = None
+    clear_api_keys: Optional[list[str]] = None
+    embedding_provider: Optional[EmbeddingProviderType] = None
+
+
+class LLMTestRequest(BaseModel):
+    provider: Optional[LLMProviderType] = None
+    model: Optional[str] = None
+    api_key: Optional[str] = None
+
+
+class LLMTestResponse(BaseModel):
+    ok: bool
+    provider: LLMProviderType
+    model: str
+    latency_ms: int
+    message: str
 
 
 class AdminIngestRequest(BaseModel):
     mode: Literal["ingest", "seed"] = "ingest"
     max_sources: Optional[int] = Field(default=None, ge=1, le=25)
     force_seed: bool = False
+    provider: Optional[LLMProviderType] = None
+    model: Optional[str] = None
 
 
 class HealthResponse(BaseModel):

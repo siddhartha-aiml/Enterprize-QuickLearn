@@ -180,8 +180,57 @@ export interface PlaybooksResponse {
   playbooks: PlaybookItem[];
 }
 
+export type LLMProviderId = "claude" | "openai" | "gemini";
+export type EmbeddingProviderId = "auto" | "local" | "openai" | "gemini";
+
+export interface LLMModelOption {
+  id: string;
+  label: string;
+  note: string;
+}
+
+export interface LLMProviderInfo {
+  id: LLMProviderId;
+  label: string;
+  short_label: string;
+  description: string;
+  env_var: string;
+  default_model: string;
+  selected_model: string;
+  models: LLMModelOption[];
+  configured: boolean;
+  key_hint: string | null;
+  key_source: "ui" | "env" | "none";
+}
+
+export interface LLMConfigResponse {
+  active_provider: LLMProviderId;
+  active_model: string;
+  active_configured: boolean;
+  embedding_provider: EmbeddingProviderId;
+  effective_embedding_backend: "openai" | "gemini" | "local";
+  providers: Record<LLMProviderId, LLMProviderInfo>;
+}
+
+export interface LLMConfigUpdatePayload {
+  active_provider?: LLMProviderId;
+  models?: Partial<Record<LLMProviderId, string>>;
+  api_keys?: Partial<Record<LLMProviderId, string>>;
+  clear_api_keys?: LLMProviderId[];
+  embedding_provider?: EmbeddingProviderId;
+}
+
+export interface LLMTestResponse {
+  ok: boolean;
+  provider: LLMProviderId;
+  model: string;
+  latency_ms: number;
+  message: string;
+}
+
 export interface StudioGenerateResponse {
   already_exists: boolean;
+  engine?: string | null;
   ic_post: Post | null;
   leader_post: Post | null;
 }

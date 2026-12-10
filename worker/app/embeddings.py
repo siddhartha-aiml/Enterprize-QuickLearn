@@ -5,6 +5,7 @@ import re
 import numpy as np
 
 from app.config import settings
+from app.llm_client import get_effective_llm_config, resolve_embedding_backend
 
 logger = logging.getLogger(__name__)
 
@@ -59,13 +60,35 @@ def _deterministic_local_embedding(text: str) -> np.ndarray:
 
 
 def generate_embedding(text: str) -> np.ndarray:
-    """Generates a 768-dim embedding via Gemini Embedding API, or local semantic fallback if no API key."""
-    if settings.gemini_api_key:
+    """
+    Generates a 768-dim embedding via OpenAI or Gemini when configured,
+    or falls back cleanly to the built-in local 768-dim semantic embedder
+    (used automatically with Claude since Anthropic has no native embeddings API).
+    """
+    eff = get_effective_llm_config()
+    backend = resolve_embedding_backend(eff)
+
+    if backend == "openai" and eff["api_keys"].get("openai"):
+        try:
+            from openai import OpenAI
+
+            client = OpenAI(api_key=eff["api_keys"]["openai"])
+            result = client.embeddings.create(
+                model=settings.openai_embedding_model,
+                input=text[:8000],
+                dimensions=EMBEDDING_DIM,
+            )
+            values = result.data[0].embedding
+            return _normalize(np.asarray(values, dtype=np.float32))
+        except Exception as exc:
+            logger.warning("OpenAI embedding failed (%s); falling back to local semantic embedder.", exc)
+
+    if backend == "gemini" and eff["api_keys"].get("gemini"):
         try:
             from google import genai
             from google.genai import types
 
-            client = genai.Client(api_key=settings.gemini_api_key)
+            client = genai.Client(api_key=eff["api_keys"]["gemini"])
             result = client.models.embed_content(
                 model=settings.gemini_embedding_model,
                 contents=text,

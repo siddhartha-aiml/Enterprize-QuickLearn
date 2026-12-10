@@ -9,7 +9,7 @@ import httpx
 from bs4 import BeautifulSoup
 from pydantic import BaseModel, Field
 
-from app.config import settings
+from app.llm_client import generate_structured_output
 
 logger = logging.getLogger(__name__)
 
@@ -167,22 +167,22 @@ def fetch_candidate_sources(
     return candidates
 
 
-def structure_dual_track_posts(source: RawSourceItem) -> list[dict]:
+def structure_dual_track_posts(
+    source: RawSourceItem,
+    provider: Optional[str] = None,
+    model: Optional[str] = None,
+) -> tuple[list[dict], str]:
     """
-    Sends extracted article/paper text to Gemini 2.5 Flash with Structured JSON Output
-    to generate two tailored carousel posts (one `ic` technical deep dive, one `leader` executive brief).
+    Sends extracted article/paper text to the configured LLM provider (Claude, OpenAI, or Gemini)
+    with Structured JSON Output to generate two tailored carousel posts
+    (one `ic` technical deep dive, one `leader` executive brief).
+    Returns (posts, engine_label).
     """
-    if not settings.gemini_api_key:
-        raise RuntimeError(
-            "GEMINI_API_KEY is not configured. Add GEMINI_API_KEY in .env to run live LLM ingestion, "
-            "or use mode='seed' to render the curated local dataset."
-        )
-
-    from google import genai
-    from google.genai import types
-
+    system_prompt = (
+        "You are the chief technical editor for Quarks Pulse, a dual-track AI & Data learning feed. "
+        "Always output crisp, scannable, technically accurate dual-track carousel decks matching the exact schema."
+    )
     prompt = f"""
-You are the chief technical editor for Quarks Pulse, a dual-track AI & Data learning feed.
 Transform the source article below into TWO crisp 5-slide Instagram-style carousel posts:
 1. track="ic": Deep technical breakdown for Individual Contributors (architecture mechanics, trade-offs, benchmarks, optional short pseudo-code/SQL/config snippet under 6 lines).
 2. track="leader": Strategic executive brief for Engineering & AI Leaders (business ROI, build-vs-buy, risk/governance, team adoption roadmap, concrete metric callout).
@@ -205,18 +205,14 @@ Content:
 {source.content}
 """.strip()
 
-    client = genai.Client(api_key=settings.gemini_api_key)
-    response = client.models.generate_content(
-        model=settings.gemini_model,
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-            response_schema=DualTrackBundle,
-            temperature=0.3,
-        ),
+    bundle, engine = generate_structured_output(
+        prompt=prompt,
+        schema_model=DualTrackBundle,
+        system_prompt=system_prompt,
+        provider=provider,
+        model=model,
     )
 
-    bundle = DualTrackBundle.model_validate_json(response.text)
     posts: list[dict] = []
     for post in bundle.posts:
         data = post.model_dump()
@@ -224,4 +220,4 @@ Content:
         data["source_url_hash"] = source.source_url_hash
         data["source_title"] = source.source_title
         posts.append(data)
-    return posts
+    return posts, engine

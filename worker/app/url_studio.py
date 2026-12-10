@@ -6,9 +6,9 @@ from urllib.parse import urlparse
 import httpx
 from bs4 import BeautifulSoup
 
-from app.config import settings
 from app.enrichment import build_post_metadata
 from app.ingestor import RawSourceItem, hash_source_url, structure_dual_track_posts
+from app.llm_client import is_provider_configured
 
 logger = logging.getLogger(__name__)
 
@@ -258,17 +258,23 @@ def _synthesize_extractive_dual_track(
     return [ic_post, leader_post]
 
 
-def build_dual_track_from_url(url: str, topic_hint: Optional[str] = "auto") -> tuple[list[dict[str, Any]], str]:
+def build_dual_track_from_url(
+    url: str,
+    topic_hint: Optional[str] = "auto",
+    provider: Optional[str] = None,
+    model: Optional[str] = None,
+) -> tuple[list[dict[str, Any]], str]:
     """
     Fetches any article/paper URL and builds a dual-track (IC + Leader) pair.
-    Uses Gemini 2.5 Flash if GEMINI_API_KEY is configured, else deterministic extractive synthesis.
+    Uses the configured LLM provider (Claude, OpenAI, or Gemini) if its API key is set,
+    else deterministic extractive synthesis.
     Returns (posts_list, generation_engine).
     """
     title, host, sentences, full_text = _extract_article_from_url(url)
     url_hash = hash_source_url(url)
     detected_topic = _detect_topic(f"{title}\n{full_text}", topic_hint)
 
-    if settings.gemini_api_key:
+    if is_provider_configured(provider):
         try:
             src = RawSourceItem(
                 source_url=url,
@@ -278,12 +284,12 @@ def build_dual_track_from_url(url: str, topic_hint: Optional[str] = "auto") -> t
                 default_topic=detected_topic,
                 content=full_text,
             )
-            posts = structure_dual_track_posts(src)
+            posts, engine = structure_dual_track_posts(src, provider=provider, model=model)
             for p in posts:
                 p["metadata"] = build_post_metadata(p)
-            return posts, "gemini-2.5-flash"
+            return posts, engine
         except Exception as exc:
-            logger.warning("Gemini URL structuring failed (%s); falling back to extractive studio.", exc)
+            logger.warning("LLM URL structuring failed (%s); falling back to extractive studio.", exc)
 
     posts = _synthesize_extractive_dual_track(
         url=url,

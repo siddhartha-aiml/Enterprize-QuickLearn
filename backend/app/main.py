@@ -31,6 +31,10 @@ from app.schemas import (
     EventBatchResponse,
     FeedResponse,
     HealthResponse,
+    LLMConfigResponse,
+    LLMConfigUpdateRequest,
+    LLMTestRequest,
+    LLMTestResponse,
     PlaybooksListResponse,
     PostResponse,
     ProfileResponse,
@@ -61,6 +65,15 @@ def _ensure_schema() -> None:
                         )
                     );
                 END $$;
+                """
+            )
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS app_settings (
+                    key VARCHAR(64) PRIMARY KEY,
+                    value JSONB NOT NULL DEFAULT '{}'::jsonb,
+                    updated_at TIMESTAMPTZ DEFAULT NOW()
+                );
                 """
             )
         conn.commit()
@@ -347,6 +360,73 @@ def list_playbooks(
     return PlaybooksListResponse(**data)
 
 
+@app.get("/api/v1/llm/config", response_model=LLMConfigResponse)
+async def get_llm_config() -> LLMConfigResponse:
+    """Returns active LLM provider (Claude / OpenAI / Gemini), available models, and key status."""
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            resp = await client.get(f"{settings.worker_internal_url}/llm/config")
+            resp.raise_for_status()
+            return LLMConfigResponse(**resp.json())
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Content worker unavailable: {exc}",
+        ) from exc
+
+
+@app.put("/api/v1/llm/config", response_model=LLMConfigResponse)
+async def update_llm_config(payload: LLMConfigUpdateRequest) -> LLMConfigResponse:
+    """Updates active LLM provider, selected models, or runtime API keys."""
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            resp = await client.put(
+                f"{settings.worker_internal_url}/llm/config",
+                json=payload.model_dump(exclude_none=True),
+            )
+            if resp.status_code >= 400:
+                detail = (
+                    resp.json().get("detail")
+                    if resp.headers.get("content-type", "").startswith("application/json")
+                    else resp.text
+                )
+                raise HTTPException(status_code=resp.status_code, detail=detail)
+            return LLMConfigResponse(**resp.json())
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Content worker unavailable: {exc}",
+        ) from exc
+
+
+@app.post("/api/v1/llm/test", response_model=LLMTestResponse)
+async def test_llm_connection(payload: LLMTestRequest) -> LLMTestResponse:
+    """Tests live connectivity against Claude, OpenAI, or Gemini."""
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            resp = await client.post(
+                f"{settings.worker_internal_url}/llm/test",
+                json=payload.model_dump(exclude_none=True),
+            )
+            if resp.status_code >= 400:
+                detail = (
+                    resp.json().get("detail")
+                    if resp.headers.get("content-type", "").startswith("application/json")
+                    else resp.text
+                )
+                raise HTTPException(status_code=resp.status_code, detail=detail)
+            return LLMTestResponse(**resp.json())
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Content worker unavailable: {exc}",
+        ) from exc
+
+
 @app.post("/api/v1/studio/generate", response_model=StudioGenerateResponse)
 async def studio_generate_from_url(
     payload: StudioGenerateRequest,
@@ -356,9 +436,14 @@ async def studio_generate_from_url(
     profile_id = _parse_profile_id(x_profile_id)
     try:
         async with httpx.AsyncClient(timeout=180.0) as client:
+            body: dict = {"url": payload.url, "topic": payload.topic}
+            if payload.provider:
+                body["provider"] = payload.provider
+            if payload.model:
+                body["model"] = payload.model
             resp = await client.post(
                 f"{settings.worker_internal_url}/generate-url",
-                json={"url": payload.url, "topic": payload.topic},
+                json=body,
             )
             if resp.status_code >= 400:
                 detail = resp.json().get("detail") if resp.headers.get("content-type", "").startswith("application/json") else resp.text
@@ -383,6 +468,7 @@ async def studio_generate_from_url(
 
     return StudioGenerateResponse(
         already_exists=bool(worker_result.get("already_exists", False)),
+        engine=worker_result.get("engine"),
         ic_post=PostResponse(**ic_post) if ic_post else None,
         leader_post=PostResponse(**leader_post) if leader_post else None,
     )

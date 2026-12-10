@@ -1,6 +1,7 @@
 import {
   Briefcase,
   Code2,
+  Cpu,
   LayoutGrid,
   Menu,
   Moon,
@@ -12,6 +13,7 @@ import {
 } from "lucide-react";
 import {
   TOPIC_MAP,
+  type LLMConfigResponse,
   type SectionMode,
   type TopicId,
   type TrackType,
@@ -32,6 +34,8 @@ interface HeaderBarProps {
   onRefresh: () => void;
   onOpenSearch: () => void;
   onOpenPreferences: () => void;
+  llmConfig: LLMConfigResponse | null;
+  onOpenLLMSettings: () => void;
   sidebarCollapsed: boolean;
   onExpandSidebar: () => void;
   onOpenMobileNav: () => void;
@@ -51,6 +55,8 @@ export function HeaderBar({
   onRefresh,
   onOpenSearch,
   onOpenPreferences,
+  llmConfig,
+  onOpenLLMSettings,
   sidebarCollapsed,
   onExpandSidebar,
   onOpenMobileNav,
@@ -184,6 +190,29 @@ export function HeaderBar({
               <Rows3 className="h-3.5 w-3.5" />
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={onOpenLLMSettings}
+            title={
+              llmConfig
+                ? `AI Engine: ${llmConfig.providers[llmConfig.active_provider]?.label} (${llmConfig.active_model})`
+                : "Configure AI Provider (Claude / OpenAI / Gemini)"
+            }
+            className="inline-flex h-8 items-center gap-1.5 rounded-jk-sm border border-edge bg-field px-2.5 text-[11.5px] font-bold text-ink shadow-jk-sm transition hover:border-edge-strong"
+          >
+            <span
+              className={`h-2 w-2 rounded-full ${
+                llmConfig?.active_configured ? "bg-emerald-500" : "bg-amber-500"
+              }`}
+            />
+            <Cpu className="h-3.5 w-3.5 text-ink-2" />
+            <span className="hidden sm:inline">
+              {llmConfig
+                ? llmConfig.providers[llmConfig.active_provider]?.short_label ?? "Claude"
+                : "Claude"}
+            </span>
+          </button>
 
           <button
             type="button"

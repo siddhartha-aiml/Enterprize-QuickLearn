@@ -4,6 +4,10 @@ import type {
   EventBatchResponse,
   FeedResponse,
   InteractionEvent,
+  LLMConfigResponse,
+  LLMConfigUpdatePayload,
+  LLMProviderId,
+  LLMTestResponse,
   PlaybooksResponse,
   Post,
   Profile,
@@ -151,9 +155,63 @@ export async function fetchPlaybooks(
   return res.json();
 }
 
+export async function fetchLLMConfig(): Promise<LLMConfigResponse> {
+  const res = await fetch(`${API_BASE}/llm/config`, {
+    method: "GET",
+    headers: buildHeaders(null),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`Failed to load AI model settings (${res.status})`);
+  return res.json();
+}
+
+export async function updateLLMConfig(
+  payload: LLMConfigUpdatePayload
+): Promise<LLMConfigResponse> {
+  const res = await fetch(`${API_BASE}/llm/config`, {
+    method: "PUT",
+    headers: buildHeaders(null),
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    let msg = `Failed to save AI model settings (${res.status})`;
+    try {
+      const errData = await res.json();
+      if (errData?.detail) msg = String(errData.detail);
+    } catch {
+      // ignore
+    }
+    throw new Error(msg);
+  }
+  return res.json();
+}
+
+export async function testLLMConnection(payload: {
+  provider?: LLMProviderId;
+  model?: string;
+  api_key?: string;
+}): Promise<LLMTestResponse> {
+  const res = await fetch(`${API_BASE}/llm/test`, {
+    method: "POST",
+    headers: buildHeaders(null),
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    let msg = `Connection test failed (${res.status})`;
+    try {
+      const errData = await res.json();
+      if (errData?.detail) msg = String(errData.detail);
+    } catch {
+      // ignore
+    }
+    throw new Error(msg);
+  }
+  return res.json();
+}
+
 export async function generateDeckFromUrl(
   profileId: string | null,
-  payload: { url: string; topic?: string }
+  payload: { url: string; topic?: string; provider?: LLMProviderId; model?: string }
 ): Promise<StudioGenerateResponse> {
   const res = await fetch(`${API_BASE}/studio/generate`, {
     method: "POST",

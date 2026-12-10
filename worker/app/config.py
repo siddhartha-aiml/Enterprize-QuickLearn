@@ -15,10 +15,26 @@ class WorkerSettings(BaseSettings):
     ingest_timezone: str = "Asia/Kolkata"
     max_new_sources_per_run: int = 5
 
-    # Gemini API
+    # Active LLM Provider ("claude", "openai", or "gemini")
+    llm_provider: str = "claude"
+
+    # Claude (Anthropic) — Default
+    anthropic_api_key: str = ""
+    claude_api_key: str = ""  # Optional alias for ANTHROPIC_API_KEY
+    claude_model: str = "claude-sonnet-5-5"
+
+    # OpenAI
+    openai_api_key: str = ""
+    openai_model: str = "gpt-4.1"
+    openai_embedding_model: str = "text-embedding-3-small"
+
+    # Google Gemini
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.5-flash"
     gemini_embedding_model: str = "gemini-embedding-001"
+
+    # Embeddings ("auto", "local", "openai", "gemini")
+    embedding_provider: str = "auto"
 
     # Storage backend ("local" or "r2")
     storage_backend: str = "local"
@@ -31,6 +47,10 @@ class WorkerSettings(BaseSettings):
     r2_secret_access_key: str = ""
     r2_bucket_name: str = "quarks-pulse-media"
     r2_public_url: str = ""
+
+    @property
+    def effective_anthropic_key(self) -> str:
+        return (self.anthropic_api_key or self.claude_api_key or "").strip()
 
     @property
     def psycopg_dsn(self) -> str:

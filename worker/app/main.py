@@ -9,6 +9,14 @@ from fastapi import FastAPI, Header, HTTPException, status
 from pydantic import BaseModel, Field
 
 from app.config import settings
+from app.llm_client import (
+    EmbeddingProvider,
+    LLMProvider,
+    get_public_llm_config,
+    is_provider_configured,
+    test_llm_connection,
+    update_llm_config,
+)
 from app.pipeline import (
     ensure_schema_migrations,
     generate_deck_from_url,
@@ -32,16 +40,38 @@ class RunRequest(BaseModel):
     mode: Literal["ingest", "seed"] = "ingest"
     max_sources: Optional[int] = Field(default=None, ge=1, le=25)
     force_seed: bool = False
+    provider: Optional[LLMProvider] = None
+    model: Optional[str] = None
 
 
 class GenerateUrlRequest(BaseModel):
     url: str = Field(..., min_length=8, max_length=2000)
     topic: Optional[str] = "auto"
+    provider: Optional[LLMProvider] = None
+    model: Optional[str] = None
+
+
+class LLMConfigUpdateRequest(BaseModel):
+    active_provider: Optional[LLMProvider] = None
+    models: Optional[dict[str, str]] = None
+    api_keys: Optional[dict[str, str]] = None
+    clear_api_keys: Optional[list[str]] = None
+    embedding_provider: Optional[EmbeddingProvider] = None
+
+
+class LLMTestRequest(BaseModel):
+    provider: Optional[LLMProvider] = None
+    model: Optional[str] = None
+    api_key: Optional[str] = None
 
 
 def _run_scheduled_ingestion() -> None:
-    if not settings.gemini_api_key:
-        logger.info("Scheduled ingestion skipped: GEMINI_API_KEY is not configured.")
+    if not is_provider_configured():
+        cfg = get_public_llm_config()
+        logger.info(
+            "Scheduled ingestion skipped: active LLM provider '%s' has no API key configured.",
+            cfg["active_provider"],
+        )
         return
     if not _pipeline_lock.acquire(blocking=False):
         logger.info("Scheduled ingestion skipped: another pipeline run is active.")
@@ -103,18 +133,56 @@ async def lifespan(_: FastAPI):
             _scheduler.shutdown(wait=False)
 
 
-app = FastAPI(title="Quarks Pulse Content Worker", version="1.1.0", lifespan=lifespan)
+app = FastAPI(title="Quarks Pulse Content Worker", version="1.2.0", lifespan=lifespan)
 
 
 @app.get("/health")
 def health():
+    llm_cfg = get_public_llm_config()
     return {
         "status": "ok",
         "storage_backend": settings.storage_backend,
-        "gemini_configured": bool(settings.gemini_api_key),
+        "llm_provider": llm_cfg["active_provider"],
+        "llm_model": llm_cfg["active_model"],
+        "llm_configured": llm_cfg["active_configured"],
+        "embedding_backend": llm_cfg["effective_embedding_backend"],
+        "configured_providers": [
+            p for p, info in llm_cfg["providers"].items() if info["configured"]
+        ],
         "seed_state": _seed_state["status"],
         "published_posts": get_published_post_count(),
     }
+
+
+@app.get("/llm/config")
+def get_llm_config():
+    return get_public_llm_config()
+
+
+@app.put("/llm/config")
+def put_llm_config(payload: LLMConfigUpdateRequest):
+    try:
+        return update_llm_config(
+            active_provider=payload.active_provider,
+            models=payload.models,
+            api_keys=payload.api_keys,
+            clear_api_keys=payload.clear_api_keys,
+            embedding_provider=payload.embedding_provider,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@app.post("/llm/test")
+def post_llm_test(payload: LLMTestRequest):
+    try:
+        return test_llm_connection(
+            provider=payload.provider,
+            model=payload.model,
+            api_key=payload.api_key,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
 
 @app.post("/run")
@@ -134,8 +202,12 @@ def trigger_run(
     try:
         if payload.mode == "seed":
             return seed_initial_posts(force=payload.force_seed)
-        return run_ingestion_pipeline(max_sources=payload.max_sources)
-    except RuntimeError as exc:
+        return run_ingestion_pipeline(
+            max_sources=payload.max_sources,
+            provider=payload.provider,
+            model=payload.model,
+        )
+    except (RuntimeError, ValueError) as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     finally:
         _pipeline_lock.release()
@@ -149,7 +221,12 @@ def generate_url(payload: GenerateUrlRequest):
             detail="Worker is currently busy generating another deck. Try again in a few seconds.",
         )
     try:
-        return generate_deck_from_url(url=payload.url.strip(), topic_hint=payload.topic)
+        return generate_deck_from_url(
+            url=payload.url.strip(),
+            topic_hint=payload.topic,
+            provider=payload.provider,
+            model=payload.model,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     except Exception as exc:

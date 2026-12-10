@@ -18,6 +18,7 @@ import { DailyPulseView } from "@/components/DailyPulseView";
 import { DeckReaderModal } from "@/components/DeckReaderModal";
 import { FeedGridCard } from "@/components/FeedGridCard";
 import { HeaderBar } from "@/components/HeaderBar";
+import { LLMSettingsModal } from "@/components/LLMSettingsModal";
 import { OnboardingModal } from "@/components/OnboardingModal";
 import { Sidebar } from "@/components/Sidebar";
 import { SkillRadarView } from "@/components/SkillRadarView";
@@ -28,6 +29,7 @@ import {
   fetchBookmarks,
   fetchDailyPulse,
   fetchFeed,
+  fetchLLMConfig,
   fetchMyProfile,
   fetchPlaybooks,
   fetchPostById,
@@ -45,6 +47,8 @@ import {
   TOPIC_MAP,
   type DailyPulseResponse,
   type EventType,
+  type LLMConfigResponse,
+  type LLMProviderId,
   type PlaybookItem,
   type Post,
   type Profile,
@@ -77,6 +81,8 @@ export default function App() {
   const [searchOpen, setSearchOpen] = useState(false);
 
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const [showLLMSettings, setShowLLMSettings] = useState(false);
+  const [llmConfig, setLlmConfig] = useState<LLMConfigResponse | null>(null);
   const [booting, setBooting] = useState(true);
 
   const [posts, setPosts] = useState<Post[]>([]);
@@ -210,6 +216,20 @@ export default function App() {
     } finally {
       setLoadingBookmarks(false);
     }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void fetchLLMConfig()
+      .then((cfg) => {
+        if (active) setLlmConfig(cfg);
+      })
+      .catch(() => {
+        // ignore if worker is still starting
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -442,8 +462,8 @@ export default function App() {
   );
 
   const handleGenerateFromUrl = useCallback(
-    async (url: string, topic: TopicId | "auto") => {
-      const result = await generateDeckFromUrl(profileId, { url, topic });
+    async (url: string, topic: TopicId | "auto", provider?: LLMProviderId) => {
+      const result = await generateDeckFromUrl(profileId, { url, topic, provider });
       const created = [result.ic_post, result.leader_post].filter((p): p is Post => Boolean(p));
       if (created.length > 0) {
         for (const p of created) {
@@ -461,6 +481,8 @@ export default function App() {
         showToast(
           result.already_exists
             ? "Loaded existing dual-track deck for this URL"
+            : result.engine
+            ? `Generated ${created.length} decks via ${result.engine}`
             : `Generated ${created.length} dual-track decks!`
         );
         void refreshInsights(profileId, activeTrack);
@@ -571,6 +593,19 @@ export default function App() {
           }
           onOpenSearch={() => setSearchOpen(true)}
           onOpenPreferences={() => setShowOnboarding(true)}
+          llmConfig={llmConfig}
+          onOpenLLMSettings={() => {
+            if (!llmConfig) {
+              void fetchLLMConfig()
+                .then((cfg) => {
+                  setLlmConfig(cfg);
+                  setShowLLMSettings(true);
+                })
+                .catch(() => showToast("AI settings unavailable — worker starting."));
+            } else {
+              setShowLLMSettings(true);
+            }
+          }}
           sidebarCollapsed={sidebarCollapsed}
           onExpandSidebar={() => setSidebarCollapsed(false)}
           onOpenMobileNav={() => setMobileNavOpen(true)}
@@ -828,6 +863,19 @@ export default function App() {
                     <section className="mb-7">
                       <UrlToDeckBox
                         activeTrack={activeTrack}
+                        llmConfig={llmConfig}
+                        onOpenLLMSettings={() => {
+                          if (!llmConfig) {
+                            void fetchLLMConfig()
+                              .then((cfg) => {
+                                setLlmConfig(cfg);
+                                setShowLLMSettings(true);
+                              })
+                              .catch(() => showToast("AI settings unavailable — worker starting."));
+                          } else {
+                            setShowLLMSettings(true);
+                          }
+                        }}
                         onGenerate={handleGenerateFromUrl}
                       />
                     </section>
@@ -1061,6 +1109,20 @@ export default function App() {
           onRecordDwell={handleRecordDwell}
           onPulseCheckResult={handlePulseCheckResult}
           onDepthFeedback={handleDepthFeedback}
+        />
+      )}
+
+      {/* AI Model / Provider Settings Modal */}
+      {showLLMSettings && llmConfig && (
+        <LLMSettingsModal
+          config={llmConfig}
+          onClose={() => setShowLLMSettings(false)}
+          onSaved={(updated) => {
+            setLlmConfig(updated);
+            const label =
+              updated.providers[updated.active_provider]?.short_label ?? updated.active_provider;
+            showToast(`AI Engine updated → ${label} (${updated.active_model})`);
+          }}
         />
       )}
 

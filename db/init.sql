@@ -72,3 +72,10 @@ CREATE TABLE IF NOT EXISTS interactions (
 
 CREATE INDEX IF NOT EXISTS idx_interactions_profile_post ON interactions (profile_id, post_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_interactions_event_created ON interactions (event_type, created_at DESC);
+
+-- 5. Runtime Application Settings (e.g., active LLM provider, models, optional UI overrides)
+CREATE TABLE IF NOT EXISTS app_settings (
+    key VARCHAR(64) PRIMARY KEY,
+    value JSONB NOT NULL DEFAULT '{}'::jsonb,
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
